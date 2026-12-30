@@ -16,7 +16,6 @@ const field =
   "mt-1 w-full rounded-lg border border-[#DCE7E2] px-3 py-2 text-sm";
 
 type CountByGuide = { _id: unknown; count: number };
-type RecentReviewsByGuide = { _id: unknown; reviews: ReviewRow[] };
 
 export default async function Page({
   searchParams,
