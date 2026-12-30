@@ -43,7 +43,7 @@ export default async function Home() {
   let stories: SuccessStory[] = [];
   try {
     await connectDB();
-    const [docs, storyDocs] = await Promise.all([
+    const [courseResult, storyResult] = await Promise.allSettled([
       CourseModel.find({ status: "ACTIVE" })
         .sort({ featured: -1, createdAt: -1 })
         .limit(12)
@@ -57,6 +57,9 @@ export default async function Home() {
         .limit(12)
         .lean(),
     ]);
+
+    if (courseResult.status === "rejected") throw courseResult.reason;
+    const docs = courseResult.value;
     courses = docs.map((doc, index) => {
       const row = doc as unknown as {
         _id: unknown;
@@ -94,6 +97,8 @@ export default async function Home() {
       } as HomeCourse;
     });
 
+    if (storyResult.status === "rejected") throw storyResult.reason;
+    const storyDocs = storyResult.value;
     stories = storyDocs.map((doc) => {
       const row = doc as unknown as {
         _id: unknown;
