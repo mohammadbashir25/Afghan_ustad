@@ -152,9 +152,9 @@ export default async function AcademicPerformancePage({
           <p className="text-sm font-semibold uppercase tracking-[0.16em] text-emerald-700">
             Academic oversight
           </p>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+          <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
             Students KPI &amp; Performance
-          </h1>
+          </h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
             Review practical assessment scores and the written feedback
             recorded by Skill Center Guides across courses and classes.

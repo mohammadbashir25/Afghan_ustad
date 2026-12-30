@@ -11,7 +11,7 @@
  * (?q=...&role=...&status=...). Unknown role/status values in the URL are
  * ignored. The filtering itself happens in the database query.
  *
- * Headings: <h1> comes from DashboardHeader. DashboardPageHeader and the
+ * Headings: <h2> comes from DashboardHeader. DashboardPageHeader and the
  * visually hidden "User accounts" heading are <h2>.
  */
 

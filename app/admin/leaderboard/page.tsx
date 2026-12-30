@@ -31,9 +31,9 @@ export default async function Page({
     <div className="space-y-6">
       <header>
         <p className="text-sm font-semibold text-[#0B6B4F]">Learning</p>
-        <h1 className="mt-1 text-2xl font-bold text-[#053B2E]">
+        <h2 className="mt-1 text-2xl font-bold text-[#053B2E]">
           Leaderboard & Talent
-        </h1>
+        </h2>
         <p className="mt-2 text-sm text-slate-500">
           Rank by ongoing task average first, attendance rate second, and
           monthly result average as a final tie-breaker. Monthly academic

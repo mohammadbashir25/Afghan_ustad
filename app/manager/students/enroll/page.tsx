@@ -72,9 +72,9 @@ export default async function Page({
         ← Students
       </Link>
       <header>
-        <h1 className="text-2xl font-bold text-[#053B2E]">
+        <h2 className="text-2xl font-bold text-[#053B2E]">
           Enroll Existing Student
-        </h1>
+        </h2>
         <p className="mt-2 text-sm text-slate-500">
           Use this when a current student starts another course or class. It
           creates an enrollment record—not a duplicate student account. Each

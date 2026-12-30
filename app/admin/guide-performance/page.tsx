@@ -117,9 +117,9 @@ export default async function Page({
         <p className="text-sm font-semibold text-[#0B6B4F]">
           Quality assurance
         </p>
-        <h1 className="mt-1 text-2xl font-bold text-[#053B2E]">
+        <h2 className="mt-1 text-2xl font-bold text-[#053B2E]">
           Guide performance
-        </h1>
+        </h2>
         <p className="mt-2 text-sm text-slate-500">
           Review workload and teaching quality. Low scores trigger improvement
           planning; deactivation requires two consecutive latest reviews below

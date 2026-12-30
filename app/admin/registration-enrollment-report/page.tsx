@@ -415,9 +415,9 @@ export default async function RegistrationEnrollmentReportPage({
             ADMINISTRATION / REPORTS
           </p>
 
-          <h1 className="mt-1 text-2xl font-bold text-[#12372E] md:text-3xl">
+          <h2 className="mt-1 text-2xl font-bold text-[#12372E] md:text-3xl">
             Registration & Enrollment Report
-          </h1>
+          </h2>
 
           <p className="mt-2 text-sm text-slate-500">
             See exactly who registered, who enrolled, and how much money

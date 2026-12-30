@@ -40,9 +40,9 @@ export default async function Page({
   return (
     <div className="space-y-5">
       <header>
-        <h1 className="text-2xl font-bold text-[#053B2E]">
+        <h2 className="text-2xl font-bold text-[#053B2E]">
           Daily Staff Attendance
-        </h1>
+        </h2>
         <p className="mt-2 text-sm text-slate-500">
           Record attendance for teachers, Skill Center guides, managers, and
           other active staff. One save records every listed staff member for the

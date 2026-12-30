@@ -265,9 +265,9 @@ export default async function GuideAttendancePage({ searchParams }: PageProps) {
       <div className="mx-auto max-w-5xl">
         {/* Page heading */}
         <div className="mb-6">
-          <h1 className="text-2xl font-bold text-[#053B2E] sm:text-3xl">
+          <h2 className="text-2xl font-bold text-[#053B2E] sm:text-3xl">
             Student Attendance
-          </h1>
+          </h2>
 
           <p className="mt-2 text-sm text-slate-500">
             Manage attendance for your assigned classes.

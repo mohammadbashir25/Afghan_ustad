@@ -283,9 +283,9 @@ export default async function MonthlyTestsPage({
         <p className="text-xs font-semibold uppercase tracking-wider text-[#0B6B4F]">
           Student learning
         </p>
-        <h1 className="mt-1 text-2xl font-bold text-[#053B2E]">
+        <h2 className="mt-1 text-2xl font-bold text-[#053B2E]">
           Monthly Examination & Learning Report
-        </h1>
+        </h2>
         <p className="mt-2 text-sm leading-6 text-slate-500">
           Complete your monthly exam online using multiple-choice questions.
           After submission, review your exam result together with your weekly

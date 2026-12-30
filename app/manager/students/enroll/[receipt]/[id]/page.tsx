@@ -53,7 +53,7 @@ export default async function EnrollmentReceiptPage({
       </div>
       <article className="receipt rounded-xl border border-slate-300 bg-white p-6 text-slate-900">
         <header className="text-center">
-          <h1 className="text-2xl font-extrabold tracking-wide">AFGHANUSTAD</h1>
+          <h2 className="text-2xl font-extrabold tracking-wide">AFGHANUSTAD</h2>
           <p className="mt-1 text-sm">STUDENT ENROLLMENT BILL</p>
           <p className="mt-1 text-xs text-slate-500">
             {new Date(

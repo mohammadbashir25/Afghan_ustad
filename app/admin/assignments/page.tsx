@@ -20,7 +20,7 @@
  *    empty array today, so a note says nothing can be returned yet. When a
  *    real query exists, move the same logic into the query itself.
  *
- * Headings: <h1> comes from DashboardHeader; DashboardPageHeader and the
+ * Headings: <h2> comes from DashboardHeader; DashboardPageHeader and the
  * visually hidden "Assignment records" heading are <h2>; the empty state is
  * <h3>.
  *

@@ -134,7 +134,7 @@ export default async function GuideStudents() {
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-2xl font-bold text-[#053B2E]">My Students</h1>
+        <h2 className="text-2xl font-bold text-[#053B2E]">My Students</h2>
         <p className="mt-2 text-sm text-slate-500">
           Only students with active enrollments in your assigned classes are shown.
         </p>

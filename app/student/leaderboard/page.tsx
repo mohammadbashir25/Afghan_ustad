@@ -22,7 +22,7 @@ export default async function StudentLeaderboardPage() {
     <div className="space-y-6">
       <section className="rounded-2xl bg-[#053B2E] p-6 text-white">
         <p className="text-sm text-white/70">STUDENT PERFORMANCE</p>
-        <h1 className="mt-2 text-2xl font-bold">Leaderboard</h1>
+        <h2 className="mt-2 text-2xl font-bold">Leaderboard</h2>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-white/80">
           Ranking uses ongoing task average first and attendance rate as the
           next ranking factor. Monthly final results are displayed for context.

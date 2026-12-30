@@ -165,9 +165,9 @@ export default async function StudentDashboardPage() {
             <p className="text-sm font-medium text-white/70">
               AFGHANUSTAD · STUDENT PORTAL
             </p>
-            <h1 className="mt-2 text-2xl font-bold sm:text-3xl">
+            <h2 className="mt-2 text-2xl font-bold sm:text-3xl">
               Welcome back, {student.name}
-            </h1>
+            </h2>
           </div>
         </div>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-white/80">

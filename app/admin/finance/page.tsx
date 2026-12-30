@@ -189,9 +189,9 @@ export default async function Page({
   return (
     <div className="space-y-5">
       <header>
-        <h1 className="text-2xl font-bold text-[#053B2E]">
+        <h2 className="text-2xl font-bold text-[#053B2E]">
           Finance & Payments
-        </h1>
+        </h2>
         <p className="mt-2 text-sm text-slate-500">
           Organization-wide financial overview. Fees, discounts, and balances
           are tracked per enrollment so one student&apos;s next course does not
