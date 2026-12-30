@@ -475,7 +475,7 @@ export default function DashboardHeader({
                   )}
                 </div>
                 {notificationsLoading ? (
-                  <div className="px-5 py-8 text-center text-sm text-slate-500">
+                  <div role="status" className="px-5 py-8 text-center text-sm text-slate-500">
                     Loading notifications…
                   </div>
                 ) : notificationsError ? (

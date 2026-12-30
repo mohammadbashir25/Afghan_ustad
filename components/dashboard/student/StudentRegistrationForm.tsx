@@ -280,6 +280,7 @@ export default function StudentRegistrationForm({
   return (
     <form
       action={action}
+      aria-busy={pending}
       className="grid max-w-3xl gap-4 rounded-xl border border-[#DCE7E2] bg-white p-5 sm:grid-cols-2"
     >
       <RegistrationDatePicker />
@@ -378,6 +379,7 @@ export default function StudentRegistrationForm({
 
             <video
               ref={videoRef}
+              aria-label="Live camera preview"
               autoPlay
               playsInline
               muted
@@ -544,7 +546,9 @@ export default function StudentRegistrationForm({
           disabled={pending || courses.length === 0}
           className="rounded-lg bg-[#0B6B4F] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
         >
-          {pending ? "Registering..." : "Register student"}
+          <span aria-live="polite" aria-atomic="true">
+            {pending ? "Registering..." : "Register student"}
+          </span>
         </button>
       </div>
     </form>

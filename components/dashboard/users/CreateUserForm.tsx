@@ -283,6 +283,7 @@ function FormInner({
   return (
     <form
       action={formAction}
+      aria-busy={isPending}
       onSubmit={(event) => {
         const formData = new FormData(event.currentTarget);
         setTemporaryPassword(String(formData.get("password") ?? ""));
@@ -395,7 +396,9 @@ function FormInner({
           disabled={isPending}
           className={`inline-flex h-10 items-center rounded-lg bg-[#0B6B4F] px-4 text-sm font-medium text-white transition-colors hover:bg-[#053B2E] disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS_RING}`}
         >
-          {isPending ? "Creating…" : "Create user"}
+          <span aria-live="polite" aria-atomic="true">
+            {isPending ? "Creating…" : "Create user"}
+          </span>
         </button>
 
         <Link

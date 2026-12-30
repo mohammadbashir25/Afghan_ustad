@@ -8,6 +8,14 @@ import Payment from "@/models/Payment";
 import AuditLog from "@/models/AuditLog";
 import ResourcePage from "@/components/dashboard/ResourcePage";
 export const metadata = { title: "Super Admin Overview | AfghanUstad" };
+
+type AdminPaymentMetrics = {
+  totals: Array<{ income: number }>;
+  latestBalances: Array<{
+    _id: unknown;
+    balanceAfterPayment: number;
+  }>;
+};
 export default async function AdminOverviewPage() {
   await requireRole(["SUPER_ADMIN"]);
   await connectDB();
@@ -16,9 +24,10 @@ export default async function AdminOverviewPage() {
     activeStudents,
     courses,
     staff,
-    payments,
+    paymentMetrics,
     activity,
     studentRecords,
+    classes,
   ] = await Promise.all([
     User.countDocuments({ role: "STUDENT" }),
     User.countDocuments({ role: "STUDENT", isActive: true }),
@@ -26,18 +35,34 @@ export default async function AdminOverviewPage() {
     User.countDocuments({
       role: { $in: ["SUPER_ADMIN", "MANAGER", "OPERATIONS_MANAGER", "GUIDE"] },
     }),
-    Payment.find()
-      .select("student courseName amountPaid balanceAfterPayment paidAt")
-      .sort({ paidAt: -1 })
-      .lean(),
+    Payment.aggregate<AdminPaymentMetrics>([
+      { $sort: { paidAt: -1 } },
+      {
+        $facet: {
+          totals: [
+            { $group: { _id: null, income: { $sum: "$amountPaid" } } },
+          ],
+          latestBalances: [
+            {
+              $group: {
+                _id: "$student",
+                balanceAfterPayment: { $first: "$balanceAfterPayment" },
+              },
+            },
+          ],
+        },
+      },
+    ]),
     AuditLog.find().sort({ createdAt: -1 }).limit(8).lean(),
     User.find({ role: "STUDENT" }).select("_id courseName courseFee").lean(),
+    ClassRecord.countDocuments({
+      status: { $in: ["ACTIVE", "UPCOMING"] },
+    }),
   ]);
-  const income = payments.reduce((sum, p) => sum + p.amountPaid, 0);
+  const income = paymentMetrics[0]?.totals[0]?.income ?? 0;
   const latestBalance = new Map<string, number>();
-  for (const p of payments) {
-    const key = String(p.student);
-    if (!latestBalance.has(key)) latestBalance.set(key, p.balanceAfterPayment);
+  for (const payment of paymentMetrics[0]?.latestBalances ?? []) {
+    latestBalance.set(String(payment._id), payment.balanceAfterPayment);
   }
   const outstanding = studentRecords.reduce(
     (sum, s) =>
@@ -47,9 +72,6 @@ export default async function AdminOverviewPage() {
         : s.courseFee || 0),
     0,
   );
-  const classes = await ClassRecord.countDocuments({
-    status: { $in: ["ACTIVE", "UPCOMING"] },
-  });
   return (
     <div className="space-y-6">
       <ResourcePage

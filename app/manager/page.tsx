@@ -23,7 +23,7 @@ export default async function ManagerOverviewPage() {
     classes,
     todayAttendance,
     pendingReviews,
-    payments,
+    paymentTotals,
   ] = await Promise.all([
     User.countDocuments({ role: "STUDENT" }),
     User.countDocuments({ role: "STUDENT", isActive: true }),
@@ -31,9 +31,11 @@ export default async function ManagerOverviewPage() {
     ClassRecord.countDocuments({ status: { $in: ["ACTIVE", "UPCOMING"] } }),
     Attendance.countDocuments({ date: { $gte: today, $lt: tomorrow } }),
     AssignmentSubmission.countDocuments({ status: "SUBMITTED" }),
-    Payment.find().select("amountPaid").lean(),
+    Payment.aggregate<{ income: number }>([
+      { $group: { _id: null, income: { $sum: "$amountPaid" } } },
+    ]),
   ]);
-  const income = payments.reduce((sum, p) => sum + p.amountPaid, 0);
+  const income = paymentTotals[0]?.income ?? 0;
   return (
     <div className="space-y-6">
       <ResourcePage

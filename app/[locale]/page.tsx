@@ -43,10 +43,20 @@ export default async function Home() {
   let stories: SuccessStory[] = [];
   try {
     await connectDB();
-    const docs = await CourseModel.find({ status: "ACTIVE" })
-      .sort({ featured: -1, createdAt: -1 })
-      .limit(12)
-      .lean();
+    const [docs, storyDocs] = await Promise.all([
+      CourseModel.find({ status: "ACTIVE" })
+        .sort({ featured: -1, createdAt: -1 })
+        .limit(12)
+        .lean(),
+      PublicStory.find({
+        isApproved: true,
+        consentConfirmed: true,
+        type: { $in: ["SUCCESS_STORY", "TESTIMONIAL"] },
+      })
+        .sort({ featured: -1, createdAt: -1 })
+        .limit(12)
+        .lean(),
+    ]);
     courses = docs.map((doc, index) => {
       const row = doc as unknown as {
         _id: unknown;
@@ -83,14 +93,7 @@ export default async function Home() {
         isFeatured: Boolean(row.featured),
       } as HomeCourse;
     });
-    const storyDocs = await PublicStory.find({
-      isApproved: true,
-      consentConfirmed: true,
-      type: { $in: ["SUCCESS_STORY", "TESTIMONIAL"] },
-    })
-      .sort({ featured: -1, createdAt: -1 })
-      .limit(12)
-      .lean();
+
     stories = storyDocs.map((doc) => {
       const row = doc as unknown as {
         _id: unknown;
@@ -131,7 +134,7 @@ export default async function Home() {
     console.error("Homepage CMS read failed", error);
   }
   return (
-    <div className="flex flex-col">
+    <main className="flex flex-col">
       <Hero />
       <ValueProposition />
       <AboutAfghanUstad />
@@ -139,6 +142,6 @@ export default async function Home() {
       <StudentVerification />
       <SuccessStories stories={stories} />
       <FinalCTA />
-    </div>
+    </main>
   );
 }

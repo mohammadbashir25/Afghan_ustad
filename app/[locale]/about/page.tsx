@@ -11,8 +11,8 @@
  *   Next step           AboutCTA
  *
  * Every section is a client component (Framer Motion + next-intl hooks), so
- * this file stays free of UI logic. It returns a fragment because the site
- * layout already provides <main> and the header/footer.
+ * this file stays free of UI logic. This route provides its main landmark;
+ * the site layout provides the header and footer.
  *
  * Metadata is localized through next-intl (`pages.about.meta`).
  */
@@ -43,13 +43,13 @@ export default async function AboutPage({ params }: AboutPageProps): Promise<Rea
   setRequestLocale(locale);
 
   return (
-    <>
+    <main>
       <AboutHero />
       <AboutStory />
       <EducationalApproach />
       <LearningPhilosophy />
       <AboutValues />
       <AboutCTA />
-    </>
+    </main>
   );
 }
