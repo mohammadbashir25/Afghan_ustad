@@ -129,7 +129,7 @@ export default function DashboardDataTable<T extends object>({
       className={`overflow-x-auto rounded-xl border border-[#DCE7E2] bg-white ${FOCUS_RING}`}
     >
       <table className="min-w-full border-collapse text-sm">
-        {caption && <caption className="sr-only">{caption}</caption>}
+        <caption className="sr-only">{caption ?? "Dashboard data"}</caption>
 
         <thead className="bg-[#F8FAFC]">
           <tr className="border-b border-[#DCE7E2]">

@@ -7,39 +7,30 @@ import Attendance from "@/models/Attendance";
 import Performance from "@/models/Performance";
 import MonthlyTest from "@/models/MonthlyTest";
 import ClassRecord from "@/models/Class";
+
 export const metadata = { title: "Student Dashboard | AfghanUstad" };
+
+const idOf = (value: unknown) =>
+  value && typeof value === "object" && "_id" in value
+    ? String((value as { _id: unknown })._id)
+    : String(value ?? "");
+
 export default async function StudentDashboardPage() {
   const session = await requireStudent();
   await connectDB();
-  const student = await User.findById(session.user.id)
-    .select(
-      "name fatherName studentId whatsappNumber photoUrl course class courseName courseFee",
-    )
-    .lean();
-  if (!student)
-    return (
-      <div className="rounded-xl border bg-white p-6">
-        Dashboard unavailable. Please contact the manager.
-      </div>
-    );
-  const activeEnrollments = await Enrollment.find({
-    student: student._id,
-    status: "ACTIVE",
-  })
-    .select("class")
-    .lean();
-  const activeClassIds = [
-    ...new Set([
-      ...activeEnrollments.map((e) => String(e.class || "")).filter(Boolean),
-      ...(activeEnrollments.length
-        ? []
-        : student.class
-          ? [String(student.class)]
-          : []),
-    ]),
-  ];
-  const [enrollments, attendance, marks, tests] = await Promise.all([
-    Enrollment.find({ student: student._id, status: { $ne: "CANCELLED" } })
+
+  // Fetch the student's account and enrollments together. The populated
+  // enrollment rows also provide the active class IDs needed by the test query.
+  const [student, enrollments] = await Promise.all([
+    User.findById(session.user.id)
+      .select(
+        "name fatherName studentId whatsappNumber photoUrl course class courseName courseFee",
+      )
+      .lean(),
+    Enrollment.find({
+      student: session.user.id,
+      status: { $ne: "CANCELLED" },
+    })
       .populate("course", "title")
       .populate({
         path: "class",
@@ -51,20 +42,55 @@ export default async function StudentDashboardPage() {
       })
       .sort({ enrolledAt: -1 })
       .lean(),
+  ]);
+
+  if (!student) {
+    return (
+      <div className="rounded-xl border bg-white p-6">
+        Dashboard unavailable. Please contact the manager.
+      </div>
+    );
+  }
+
+  const activeEnrollments = enrollments.filter(
+    (enrollment) => enrollment.status === "ACTIVE",
+  );
+  const activeClassIds = [
+    ...new Set([
+      ...activeEnrollments
+        .map((enrollment) => idOf(enrollment.class))
+        .filter(Boolean),
+      ...(activeEnrollments.length
+        ? []
+        : student.class
+          ? [String(student.class)]
+          : []),
+    ]),
+  ];
+
+  const [attendance, marks, tests, legacyClass] = await Promise.all([
     Attendance.find({ student: student._id }).select("status").lean(),
     Performance.find({ student: student._id })
       .select("score maxScore notes assessment date")
       .sort({ date: -1 })
       .limit(10)
       .lean(),
-    MonthlyTest.find({ status: "OPEN", class: { $in: activeClassIds } })
+    MonthlyTest.find({
+      status: "OPEN",
+      class: { $in: activeClassIds },
+    })
       .select("_id title testDate")
       .lean(),
+    student.class
+      ? ClassRecord.findById(student.class).populate("guide", "name").lean()
+      : Promise.resolve(null),
   ]);
+
   const attendanceRate = attendance.length
     ? Math.round(
-        (attendance.filter((a) => ["PRESENT", "LATE"].includes(a.status))
-          .length /
+        (attendance.filter((record) =>
+          ["PRESENT", "LATE"].includes(record.status),
+        ).length /
           attendance.length) *
           100,
       )
@@ -72,14 +98,13 @@ export default async function StudentDashboardPage() {
   const average = marks.length
     ? Math.round(
         marks.reduce(
-          (s, m) => s + (m.score / Math.max(1, m.maxScore)) * 100,
+          (total, mark) =>
+            total + (mark.score / Math.max(1, mark.maxScore)) * 100,
           0,
         ) / marks.length,
       )
     : null;
-  const legacyClass = student.class
-    ? await ClassRecord.findById(student.class).populate("guide", "name").lean()
-    : null;
+
   const cards = [
     {
       href: "/student/monthly-tests",
@@ -118,6 +143,7 @@ export default async function StudentDashboardPage() {
       detail: "Personal details and account settings",
     },
   ];
+
   return (
     <div className="space-y-6">
       <section className="overflow-hidden rounded-2xl bg-[#053B2E] p-6 text-white sm:p-8">
@@ -165,17 +191,19 @@ export default async function StudentDashboardPage() {
         </div>
       </section>
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {cards.map((c) => (
+        {cards.map((card) => (
           <Link
-            key={c.href}
-            href={c.href}
+            key={card.href}
+            href={card.href}
             className="rounded-xl border border-[#DCE7E2] bg-white p-5 transition hover:-translate-y-0.5 hover:border-[#0B6B4F] hover:shadow-sm"
           >
-            <p className="text-sm font-medium text-slate-500">{c.label}</p>
+            <p className="text-sm font-medium text-slate-500">{card.label}</p>
             <p className="mt-2 break-words text-xl font-bold text-[#053B2E]">
-              {c.value}
+              {card.value}
             </p>
-            <p className="mt-2 text-xs leading-5 text-slate-500">{c.detail}</p>
+            <p className="mt-2 text-xs leading-5 text-slate-500">
+              {card.detail}
+            </p>
             <span className="mt-4 inline-block text-sm font-semibold text-[#0B6B4F]">
               Open page →
             </span>
@@ -183,13 +211,11 @@ export default async function StudentDashboardPage() {
         ))}
       </section>
       <section className="rounded-xl border border-[#DCE7E2] bg-white p-5">
-        <h2 className="text-lg font-bold text-[#053B2E]">
-          My enrolled classes
-        </h2>
+        <h2 className="text-lg font-bold text-[#053B2E]">My enrolled classes</h2>
         <div className="mt-3 divide-y divide-[#E7EEEA]">
-          {enrollments.map((e) => {
-            const course = e.course as unknown as { title?: string } | null;
-            const cls = e.class as unknown as {
+          {enrollments.map((enrollment) => {
+            const course = enrollment.course as unknown as { title?: string } | null;
+            const cls = enrollment.class as unknown as {
               name?: string;
               schedule?: string;
               status?: string;
@@ -197,14 +223,14 @@ export default async function StudentDashboardPage() {
               teacher?: { name?: string } | string | null;
             } | null;
             return (
-              <article key={String(e._id)} className="py-3">
+              <article key={String(enrollment._id)} className="py-3">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="font-semibold text-[#12372E]">
-                      {cls?.name || e.courseName}
+                      {cls?.name || enrollment.courseName}
                     </p>
                     <p className="mt-1 text-sm text-slate-500">
-                      {course?.title || e.courseName} ·{" "}
+                      {course?.title || enrollment.courseName} ·{" "}
                       {cls?.schedule || "Schedule not set"}
                     </p>
                     <p className="mt-1 text-xs text-slate-500">
@@ -219,9 +245,9 @@ export default async function StudentDashboardPage() {
                     </p>
                   </div>
                   <span
-                    className={`rounded-full px-3 py-1 text-xs font-semibold ${e.status === "ACTIVE" ? "bg-[#E6F4EE] text-[#053B2E]" : "bg-amber-100 text-amber-900"}`}
+                    className={`rounded-full px-3 py-1 text-xs font-semibold ${enrollment.status === "ACTIVE" ? "bg-[#E6F4EE] text-[#053B2E]" : "bg-amber-100 text-amber-900"}`}
                   >
-                    {e.status}
+                    {enrollment.status}
                   </span>
                 </div>
               </article>
@@ -254,17 +280,17 @@ export default async function StudentDashboardPage() {
           </Link>
         </div>
         <div className="mt-3 divide-y divide-[#E7EEEA]">
-          {marks.slice(0, 4).map((m) => (
-            <article key={String(m._id)} className="py-3">
+          {marks.slice(0, 4).map((mark) => (
+            <article key={String(mark._id)} className="py-3">
               <div className="flex flex-wrap justify-between gap-2">
-                <p className="font-medium">{m.assessment}</p>
+                <p className="font-medium">{mark.assessment}</p>
                 <p className="font-semibold text-[#0B6B4F]">
-                  {m.score}/{m.maxScore}
+                  {mark.score}/{mark.maxScore}
                 </p>
               </div>
-              {m.notes && (
+              {mark.notes && (
                 <p className="mt-1 whitespace-pre-wrap text-sm text-slate-500">
-                  {m.notes}
+                  {mark.notes}
                 </p>
               )}
             </article>

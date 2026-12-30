@@ -193,7 +193,8 @@ export default function DashboardHeader({
     }>
   >([]);
   const [unreadCount, setUnreadCount] = useState(0);
-  const [notificationsLoading, setNotificationsLoading] = useState(true);
+  const [notificationsLoading, setNotificationsLoading] = useState(false);
+  const [notificationsLoaded, setNotificationsLoaded] = useState(false);
   const [notificationsError, setNotificationsError] = useState("");
 
   const notificationsRef = useRef<HTMLDivElement>(null);
@@ -217,6 +218,8 @@ export default function DashboardHeader({
   );
 
   const loadNotifications = useCallback(async () => {
+    if (notificationsLoading) return;
+    setNotificationsLoading(true);
     try {
       const response = await fetch("/api/notifications", { cache: "no-store" });
       if (!response.ok) throw new Error("Unable to load notifications.");
@@ -236,6 +239,7 @@ export default function DashboardHeader({
         Array.isArray(data.notifications) ? data.notifications : [],
       );
       setUnreadCount(Number(data.unreadCount || 0));
+      setNotificationsLoaded(true);
     } catch {
       setNotificationsError(
         "Notifications could not be loaded. Please try again.",
@@ -243,59 +247,7 @@ export default function DashboardHeader({
     } finally {
       setNotificationsLoading(false);
     }
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    const load = async () => {
-      try {
-        const response = await fetch("/api/notifications", {
-          cache: "no-store",
-        });
-
-        if (!response.ok) {
-          throw new Error("Unable to load notifications.");
-        }
-
-        const data = (await response.json()) as {
-          unreadCount?: number;
-          notifications?: Array<{
-            id: string;
-            title: string;
-            message: string;
-            kind: string;
-            read: boolean;
-            createdAt: string | null;
-          }>;
-        };
-
-        if (cancelled) return;
-
-        setNotificationsError("");
-        setNotifications(
-          Array.isArray(data.notifications) ? data.notifications : [],
-        );
-        setUnreadCount(Number(data.unreadCount || 0));
-      } catch {
-        if (!cancelled) {
-          setNotificationsError(
-            "Notifications could not be loaded. Please try again.",
-          );
-        }
-      } finally {
-        if (!cancelled) {
-          setNotificationsLoading(false);
-        }
-      }
-    };
-
-    void load();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  }, [notificationsLoading]);
 
   async function markNotificationRead(id: string) {
     try {
@@ -425,7 +377,9 @@ export default function DashboardHeader({
             onClick={() => {
               const opening = openPanel !== "notifications";
               setOpenPanel(opening ? "notifications" : null);
-              if (opening) void loadNotifications();
+              if (opening && !notificationsLoaded && !notificationsLoading) {
+                void loadNotifications();
+              }
             }}
             aria-label={
               unreadCount
@@ -570,7 +524,6 @@ export default function DashboardHeader({
               setOpenPanel((p) => (p === "profile" ? null : "profile"))
             }
             aria-label={`${t.profileMenu}: ${user.name}`}
-            aria-haspopup="true"
             aria-expanded={openPanel === "profile"}
             className={`flex h-11 items-center gap-2.5 rounded-lg ps-1 pe-1 transition-colors hover:bg-[#F1F5F3] sm:pe-2 ${FOCUS_RING}`}
           >

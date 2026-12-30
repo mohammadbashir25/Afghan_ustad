@@ -114,3 +114,17 @@ html[lang="fa"] body,
 html[lang="ps"] body {
   font-family: var(--font-noto-sans-arabic), sans-serif;
 }
+
+
+/* Keyboard focus remains visible on dashboard controls that do not provide
+   their own focus ring. This does not change the resting visual design. */
+[data-dashboard-shell] :where(a, button, input, select, textarea, [tabindex]):focus-visible:not([class*="focus-visible:ring-"]):not([class*="focus-visible:outline-"]):not([class*="focus:ring-"]) {
+  outline: 2px solid #0B6B4F;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

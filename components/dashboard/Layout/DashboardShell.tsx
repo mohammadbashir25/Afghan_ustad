@@ -117,7 +117,7 @@ export default function DashboardShell({
   const roleLabel = roleLabels?.[role] ?? config.defaultRoleLabel;
 
   return (
-    <div className="flex min-h-dvh bg-[#F8FAFC] text-[#12372E]">
+    <div data-dashboard-shell className="flex min-h-dvh bg-[#F8FAFC] text-[#12372E]">
       {/* Visually hidden until focused, so keyboard users can skip the sidebar. */}
       <a
         href="#dashboard-main"
