@@ -22,6 +22,8 @@ type SkillTaskRow = {
   score: number;
   maxScore: number;
   date: Date;
+  class?: unknown;
+  course?: unknown;
   assignment?: { title?: string } | null;
 };
 type MonthlyLearningReport = {
@@ -37,6 +39,7 @@ type MonthlyLearningReport = {
   weekly: Array<[number, SkillTaskRow[]]>;
   attendanceDays: number;
   answers: Array<{ questionIndex: number; answer: string }>;
+  answersByQuestion: Map<number, string>;
   questions: MonthlyTestQuestion[];
 };
 
@@ -124,78 +127,153 @@ export default async function MonthlyTestsPage({
     incomplete: "Please select an answer for every question before submitting.",
   };
 
-  const reports: MonthlyLearningReport[] = await Promise.all(
-    tests
-      .filter((test) => attempts.has(String(test._id)))
-      .map(async (test) => {
-        const start = new Date(Date.UTC(test.year, test.month - 1, 1));
-        const end = new Date(Date.UTC(test.year, test.month, 1));
-        const [skillRows, attendanceRows] = await Promise.all([
-          Performance.find({
-            student: session.user.id,
-            class: test.class,
-            course: test.course,
-            assignment: { $ne: null },
-            date: { $gte: start, $lt: end },
-          })
-            .populate("assignment", "title")
-            .sort({ date: 1 })
-            .lean(),
-          Attendance.find({
-            student: session.user.id,
-            class: test.class,
-            date: { $gte: start, $lt: end },
-          })
-            .select("date status")
-            .lean(),
-        ]);
-
-        const taskRows = skillRows as unknown as SkillTaskRow[];
-        const weekly = new Map<number, SkillTaskRow[]>();
-        for (const row of taskRows) {
-          const week = Math.ceil(new Date(row.date).getUTCDate() / 7);
-          weekly.set(week, [...(weekly.get(week) || []), row]);
-        }
-        const taskScores = taskRows.map((row) =>
-          row.maxScore > 0 ? (row.score / row.maxScore) * 100 : 0,
-        );
-        const skillAverage = taskScores.length
-          ? taskScores.reduce((sum, score) => sum + score, 0) /
-            taskScores.length
-          : null;
-        const attempt = attempts.get(String(test._id))!;
-        const examScore = Number(attempt.autoScore || 0);
-        const overall =
-          skillAverage === null
-            ? examScore
-            : test.gradingMode === "MCQ_SKILL_50_50"
-              ? (examScore + skillAverage) / 2
-              : skillAverage * 0.6 + examScore * 0.4;
-
-        return {
-          id: String(test._id),
-          title: test.title,
-          month: test.month,
-          year: test.year,
-          examScore,
-          skillAverage,
-          overall: Math.round(overall * 100) / 100,
-          gradingMode: test.gradingMode || "LEGACY_PRACTICAL_60_40",
-          tasks: taskRows,
-          weekly: [...weekly.entries()].sort((a, b) => a[0] - b[0]),
-          attendanceDays: new Set(
-            attendanceRows.map((row) =>
-              new Date(row.date).toISOString().slice(0, 10),
-            ),
-          ).size,
-          answers: attempt.answers as Array<{
-            questionIndex: number;
-            answer: string;
-          }>,
-          questions: test.questions as unknown as MonthlyTestQuestion[],
-        };
-      }),
+  const reportTests = tests.filter((test) =>
+    attempts.has(String(test._id)),
   );
+  const reportPeriods = new Map<
+    string,
+    { classId: string; courseId: string; start: Date; end: Date }
+  >();
+
+  for (const test of reportTests) {
+    const classRef = test.class as unknown as { _id?: unknown } | string;
+    const courseRef = test.course as unknown as { _id?: unknown } | string;
+    const classId =
+      classRef && typeof classRef === "object" && "_id" in classRef
+        ? String(classRef._id)
+        : String(classRef);
+    const courseId =
+      courseRef && typeof courseRef === "object" && "_id" in courseRef
+        ? String(courseRef._id)
+        : String(courseRef);
+    const key = `${classId}|${courseId}|${test.year}-${test.month}`;
+
+    reportPeriods.set(key, {
+      classId,
+      courseId,
+      start: new Date(Date.UTC(test.year, test.month - 1, 1)),
+      end: new Date(Date.UTC(test.year, test.month, 1)),
+    });
+  }
+
+  const periods = [...reportPeriods.values()];
+  const [allSkillRows, allAttendanceRows] = periods.length
+    ? await Promise.all([
+        Performance.find({
+          student: session.user.id,
+          assignment: { $ne: null },
+          $or: periods.map((period) => ({
+            class: period.classId,
+            course: period.courseId,
+            date: { $gte: period.start, $lt: period.end },
+          })),
+        })
+          .populate("assignment", "title")
+          .sort({ date: 1 })
+          .lean(),
+        Attendance.find({
+          student: session.user.id,
+          $or: periods.map((period) => ({
+            class: period.classId,
+            date: { $gte: period.start, $lt: period.end },
+          })),
+        })
+          .select("class date status")
+          .lean(),
+      ])
+    : [[], []];
+
+  const skillRows = allSkillRows as unknown as SkillTaskRow[];
+  const attendanceRows = allAttendanceRows as unknown as Array<{
+    class: unknown;
+    date: Date;
+    status: string;
+  }>;
+  const getReferenceId = (value: unknown) =>
+    value && typeof value === "object" && "_id" in value
+      ? String((value as { _id: unknown })._id)
+      : String(value ?? "");
+
+  const reports: MonthlyLearningReport[] = reportTests.map((test) => {
+    const classRef = test.class as unknown as { _id?: unknown } | string;
+    const courseRef = test.course as unknown as { _id?: unknown } | string;
+    const classId =
+      classRef && typeof classRef === "object" && "_id" in classRef
+        ? String(classRef._id)
+        : String(classRef);
+    const courseId =
+      courseRef && typeof courseRef === "object" && "_id" in courseRef
+        ? String(courseRef._id)
+        : String(courseRef);
+    const start = new Date(Date.UTC(test.year, test.month - 1, 1));
+    const end = new Date(Date.UTC(test.year, test.month, 1));
+    const taskRows = skillRows.filter((row) => {
+      const date = new Date(row.date).getTime();
+      return (
+        getReferenceId(row.class) === classId &&
+        getReferenceId(row.course) === courseId &&
+        date >= start.getTime() &&
+        date < end.getTime()
+      );
+    });
+    const monthAttendance = attendanceRows.filter((row) => {
+      const date = new Date(row.date).getTime();
+      return (
+        getReferenceId(row.class) === classId &&
+        date >= start.getTime() &&
+        date < end.getTime()
+      );
+    });
+
+    const weekly = new Map<number, SkillTaskRow[]>();
+    for (const row of taskRows) {
+      const week = Math.ceil(new Date(row.date).getUTCDate() / 7);
+      const rows = weekly.get(week) ?? [];
+      rows.push(row);
+      weekly.set(week, rows);
+    }
+    const taskScores = taskRows.map((row) =>
+      row.maxScore > 0 ? (row.score / row.maxScore) * 100 : 0,
+    );
+    const skillAverage = taskScores.length
+      ? taskScores.reduce((sum, score) => sum + score, 0) / taskScores.length
+      : null;
+    const attempt = attempts.get(String(test._id))!;
+    const examScore = Number(attempt.autoScore || 0);
+    const overall =
+      skillAverage === null
+        ? examScore
+        : test.gradingMode === "MCQ_SKILL_50_50"
+          ? (examScore + skillAverage) / 2
+          : skillAverage * 0.6 + examScore * 0.4;
+    const answersByQuestion = new Map(
+      attempt.answers.map((answer) => [answer.questionIndex, answer.answer] as const),
+    );
+
+    return {
+      id: String(test._id),
+      title: test.title,
+      month: test.month,
+      year: test.year,
+      examScore,
+      skillAverage,
+      overall: Math.round(overall * 100) / 100,
+      gradingMode: test.gradingMode || "LEGACY_PRACTICAL_60_40",
+      tasks: taskRows,
+      weekly: [...weekly.entries()].sort((a, b) => a[0] - b[0]),
+      attendanceDays: new Set(
+        monthAttendance.map((row) =>
+          new Date(row.date).toISOString().slice(0, 10),
+        ),
+      ).size,
+      answers: attempt.answers as Array<{
+        questionIndex: number;
+        answer: string;
+      }>,
+      answersByQuestion,
+      questions: test.questions as unknown as MonthlyTestQuestion[],
+    };
+  });
 
   const now = Date.now();
 
@@ -216,7 +294,7 @@ export default async function MonthlyTestsPage({
       </header>
 
       {params.submitted && (
-        <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
+        <p role="status" aria-live="polite" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
           Your exam was submitted and graded. Your monthly learning report is
           now available below.
         </p>
@@ -336,9 +414,7 @@ export default async function MonthlyTestsPage({
           <div className="space-y-2">
             <h3 className="font-semibold text-[#053B2E]">Exam answer record</h3>
             {report.questions.map((question, index) => {
-              const answer = report.answers.find(
-                (item) => item.questionIndex === index,
-              )?.answer;
+              const answer = report.answersByQuestion.get(index);
               const selected = answer === undefined ? -1 : Number(answer);
               const correct = selected === question.correctOption;
               return (
@@ -359,9 +435,7 @@ export default async function MonthlyTestsPage({
                   ) : (
                     <p className="mt-1 whitespace-pre-wrap text-slate-600">
                       Historical response:{" "}
-                      {report.answers.find(
-                        (item) => item.questionIndex === index,
-                      )?.answer || "No response recorded"}
+                      {report.answersByQuestion.get(index) || "No response recorded"}
                     </p>
                   )}
                 </div>

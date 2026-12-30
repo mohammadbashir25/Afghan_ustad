@@ -261,7 +261,7 @@ export default async function GuideAttendancePage({ searchParams }: PageProps) {
   // ---------------------------------------------
 
   return (
-    <main className="min-h-screen bg-[#F8FAFC] px-4 py-6 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-[#F8FAFC] px-4 py-6 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-5xl">
         {/* Page heading */}
         <div className="mb-6">
@@ -338,7 +338,7 @@ export default async function GuideAttendancePage({ searchParams }: PageProps) {
 
         {/* Success message */}
         {params.saved === "1" && (
-          <div className="mb-5 rounded-lg border border-green-200 bg-green-50 p-4 text-sm font-medium text-green-800">
+          <div role="status" aria-live="polite" className="mb-5 rounded-lg border border-green-200 bg-green-50 p-4 text-sm font-medium text-green-800">
             Attendance saved successfully.
           </div>
         )}
@@ -391,6 +391,6 @@ export default async function GuideAttendancePage({ searchParams }: PageProps) {
           </div>
         )}
       </div>
-    </main>
+    </div>
   );
 }

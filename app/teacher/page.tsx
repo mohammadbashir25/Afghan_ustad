@@ -15,25 +15,30 @@ export default async function TeacherDashboard() {
     .sort({ name: 1 })
     .lean();
   const classIds = classes.map((c) => c._id);
-  const students = await User.find({
-    role: "STUDENT",
-    isActive: true,
-    $or: [
-      { class: { $in: classIds } },
-      { course: { $in: classes.map((c) => c.course) } },
-    ],
-  })
-    .select("_id")
-    .lean();
-  const [evaluations, adjustments, teacherRecord] = await Promise.all([
-    Performance.find({ class: { $in: classIds } })
-      .select("student score maxScore")
-      .lean(),
-    StaffAdjustment.find({ staff: s.user.id, status: "POSTED" })
-      .select("type amount")
-      .lean(),
-    User.findById(s.user.id).select("salaryAmount").lean(),
-  ]);
+  const [students, evaluations, adjustments, teacherRecord] =
+    await Promise.all([
+      classIds.length
+        ? User.find({
+            role: "STUDENT",
+            isActive: true,
+            $or: [
+              { class: { $in: classIds } },
+              { course: { $in: classes.map((c) => c.course) } },
+            ],
+          })
+            .select("_id")
+            .lean()
+        : Promise.resolve([]),
+      classIds.length
+        ? Performance.find({ class: { $in: classIds } })
+            .select("student score maxScore")
+            .lean()
+        : Promise.resolve([]),
+      StaffAdjustment.find({ staff: s.user.id, status: "POSTED" })
+        .select("type amount")
+        .lean(),
+      User.findById(s.user.id).select("salaryAmount").lean(),
+    ]);
   const gifts = adjustments
     .filter((a) => a.type === "GIFT")
     .reduce((n, a) => n + a.amount, 0);

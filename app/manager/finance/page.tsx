@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Types } from "mongoose";
 import { requireRole } from "@/lib/auth/requireRole";
 import { connectDB } from "@/lib/mongodb";
 import Payment from "@/models/Payment";
@@ -87,9 +88,17 @@ export default async function Page({
       .limit(500)
       .lean(),
     // Keep the complete payment history for accurate outstanding balances.
-    Payment.find(classId ? { class: classId } : {})
-      .select("enrollment student amountPaid")
-      .lean(),
+    Payment.aggregate<{ _id: unknown; totalPaid: number }>([
+      ...(classId
+        ? [{ $match: { class: new Types.ObjectId(classId) } }]
+        : []),
+      {
+        $group: {
+          _id: "$enrollment",
+          totalPaid: { $sum: "$amountPaid" },
+        },
+      },
+    ]),
     User.find({ role: "STUDENT" })
       .select(
         "_id name studentId courseFee discountAmount isActive course class courseName",
@@ -148,16 +157,11 @@ export default async function Page({
       .reduce((sum, u) => sum + (u.discountAmount || 0), 0);
   const expenseTotal = expenses.reduce((sum, e) => sum + e.amount, 0);
 
-  const paidByEnrollment = new Map<string, number>();
-  for (const payment of paymentHistory) {
-    if (payment.enrollment) {
-      paidByEnrollment.set(
-        String(payment.enrollment),
-        (paidByEnrollment.get(String(payment.enrollment)) || 0) +
-          payment.amountPaid,
-      );
-    }
-  }
+  const paidByEnrollment = new Map<string, number>(
+    paymentHistory
+      .filter((payment) => payment._id)
+      .map((payment) => [String(payment._id), payment.totalPaid] as const),
+  );
 
   const outstandingEnrollments = enrollments.filter(
     (e) => e.courseFee - (paidByEnrollment.get(String(e._id)) || 0) > 0,
@@ -290,13 +294,14 @@ export default async function Page({
         </h2>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full text-left text-sm">
+            <caption className="sr-only">Outstanding enrollment balances</caption>
             <thead>
               <tr className="border-b text-slate-500">
-                <th className="p-2">Student</th>
-                <th className="p-2">Student ID</th>
-                <th className="p-2">Course</th>
-                <th className="p-2">Balance due</th>
-                <th className="p-2">Enrollment status</th>
+                <th scope="col" className="p-2">Student</th>
+                <th scope="col" className="p-2">Student ID</th>
+                <th scope="col" className="p-2">Course</th>
+                <th scope="col" className="p-2">Balance due</th>
+                <th scope="col" className="p-2">Enrollment status</th>
               </tr>
             </thead>
             <tbody>

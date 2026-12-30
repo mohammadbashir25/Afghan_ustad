@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Types } from "mongoose";
 import { requireRole } from "@/lib/auth/requireRole";
 import { connectDB } from "@/lib/mongodb";
 import ClassRecord from "@/models/Class";
@@ -31,35 +32,37 @@ export default async function GuideAssignments({
   const selectedClass = classes.find(
     (item) => String(item._id) === params.classId,
   );
-  const assignments = selectedClass
-    ? await Assignment.find({
-        class: selectedClass._id,
-        status: { $in: ["PUBLISHED", "CLOSED"] },
-      })
-        .populate("course", "title")
-        .sort({ dueDate: 1, title: 1 })
-        .limit(300)
-        .lean()
-    : [];
-
-  const rosterEnrollments = selectedClass
-    ? await Enrollment.find({ class: selectedClass._id, status: "ACTIVE" })
-        .select("student")
-        .lean()
-    : [];
+  const [assignments, rosterEnrollments, legacyStudents] =
+    await Promise.all([
+      selectedClass
+        ? Assignment.find({
+            class: selectedClass._id,
+            status: { $in: ["PUBLISHED", "CLOSED"] },
+          })
+            .populate("course", "title")
+            .sort({ dueDate: 1, title: 1 })
+            .limit(300)
+            .lean()
+        : Promise.resolve([]),
+      selectedClass
+        ? Enrollment.find({ class: selectedClass._id, status: "ACTIVE" })
+            .select("student")
+            .lean()
+        : Promise.resolve([]),
+      selectedClass
+        ? User.find({
+            role: "STUDENT",
+            isActive: true,
+            $or: [
+              { class: selectedClass._id },
+              { class: null, course: selectedClass.course },
+            ],
+          })
+            .select("_id")
+            .lean()
+        : Promise.resolve([]),
+    ]);
   const enrolledIds = rosterEnrollments.map((row) => String(row.student));
-  const legacyStudents = selectedClass
-    ? await User.find({
-        role: "STUDENT",
-        isActive: true,
-        $or: [
-          { class: selectedClass._id },
-          { class: null, course: selectedClass.course },
-        ],
-      })
-        .select("_id")
-        .lean()
-    : [];
   const legacyIds = legacyStudents.map((student) => String(student._id));
   const legacyEnrollmentRows = legacyIds.length
     ? await Enrollment.find({ student: { $in: legacyIds } })
@@ -73,19 +76,40 @@ export default async function GuideAssignments({
   const rosterIds = [...new Set([...enrolledIds, ...legacyOnlyIds])];
   const rosterSize = rosterIds.length;
 
-  const taskStates = await Promise.all(
-    assignments.map(async (task) => {
-      const evaluatedIds = await Performance.distinct("student", {
-        assignment: task._id,
-        class: selectedClass?._id,
-        student: { $in: rosterIds },
-      });
-      const completed =
-        task.status === "CLOSED" ||
-        (rosterSize > 0 && evaluatedIds.length >= rosterSize);
-      return { task, completed, evaluated: evaluatedIds.length };
-    }),
+  const evaluatedCounts = assignments.length && rosterIds.length
+    ? await Performance.aggregate<{ _id: unknown; evaluated: number }>([
+        {
+          $match: {
+            assignment: { $in: assignments.map((task) => task._id) },
+            class: selectedClass?._id,
+            student: {
+              $in: rosterIds.map((id) => new Types.ObjectId(id)),
+            },
+          },
+        },
+        {
+          $group: {
+            _id: { assignment: "$assignment", student: "$student" },
+          },
+        },
+        {
+          $group: {
+            _id: "$_id.assignment",
+            evaluated: { $sum: 1 },
+          },
+        },
+      ])
+    : [];
+  const evaluatedByAssignment = new Map(
+    evaluatedCounts.map((row) => [String(row._id), row.evaluated] as const),
   );
+  const taskStates = assignments.map((task) => {
+    const evaluated = evaluatedByAssignment.get(String(task._id)) ?? 0;
+    const completed =
+      task.status === "CLOSED" ||
+      (rosterSize > 0 && evaluated >= rosterSize);
+    return { task, completed, evaluated };
+  });
 
   const teacher = selectedClass?.teacher as unknown as { name?: string } | null;
   const course = selectedClass?.course as unknown as { title?: string } | null;

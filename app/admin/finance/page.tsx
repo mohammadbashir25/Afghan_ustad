@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Types } from "mongoose";
 import { requireRole } from "@/lib/auth/requireRole";
 import { connectDB } from "@/lib/mongodb";
 import Payment from "@/models/Payment";
@@ -89,9 +90,17 @@ export default async function Page({
       .limit(1000)
       .lean(),
     // Keep the complete payment history for accurate outstanding balances.
-    Payment.find(classId ? { class: classId } : {})
-      .select("enrollment student amountPaid")
-      .lean(),
+    Payment.aggregate<{ _id: unknown; totalPaid: number }>([
+      ...(classId
+        ? [{ $match: { class: new Types.ObjectId(classId) } }]
+        : []),
+      {
+        $group: {
+          _id: "$enrollment",
+          totalPaid: { $sum: "$amountPaid" },
+        },
+      },
+    ]),
     // Keep all active/non-cancelled enrollments for cumulative fees and balances.
     Enrollment.find({
       status: { $ne: "CANCELLED" },
@@ -149,22 +158,11 @@ export default async function Page({
     legacy.reduce((sum, s) => sum + (s.discountAmount || 0), 0);
   const collected = payments.reduce((sum, p) => sum + p.amountPaid, 0);
 
-  const paidByEnrollment = new Map<string, number>();
-  const paidByStudent = new Map<string, number>();
-  for (const p of paymentHistory) {
-    if (p.enrollment) {
-      paidByEnrollment.set(
-        String(p.enrollment),
-        (paidByEnrollment.get(String(p.enrollment)) || 0) + p.amountPaid,
-      );
-    } else {
-      paidByStudent.set(
-        String(p.student),
-        (paidByStudent.get(String(p.student)) || 0) + p.amountPaid,
-      );
-    }
-  }
-  void paidByStudent;
+  const paidByEnrollment = new Map<string, number>(
+    paymentHistory
+      .filter((payment) => payment._id)
+      .map((payment) => [String(payment._id), payment.totalPaid] as const),
+  );
 
   const outstandingRows = enrollments
     .filter((e) => e.courseFee - (paidByEnrollment.get(String(e._id)) || 0) > 0)

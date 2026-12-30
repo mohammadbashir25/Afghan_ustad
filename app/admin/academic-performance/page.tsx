@@ -146,7 +146,7 @@ export default async function AcademicPerformancePage({
     "All courses";
 
   return (
-    <main className="space-y-6 p-4 sm:p-6 lg:p-8">
+    <div className="space-y-6 p-4 sm:p-6 lg:p-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-sm font-semibold uppercase tracking-[0.16em] text-emerald-700">
@@ -314,15 +314,16 @@ export default async function AcademicPerformancePage({
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[1100px] text-left text-sm">
+              <caption className="sr-only">Student assessment and Guide review records</caption>
               <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                 <tr>
-                  <th className="px-4 py-3 font-semibold">Student</th>
-                  <th className="px-4 py-3 font-semibold">Course / class</th>
-                  <th className="px-4 py-3 font-semibold">Assessment / KPI</th>
-                  <th className="px-4 py-3 font-semibold">Score</th>
-                  <th className="px-4 py-3 font-semibold">Date</th>
-                  <th className="px-4 py-3 font-semibold">Recorded by</th>
-                  <th className="px-4 py-3 font-semibold">Written review</th>
+                  <th scope="col" className="px-4 py-3 font-semibold">Student</th>
+                  <th scope="col" className="px-4 py-3 font-semibold">Course / class</th>
+                  <th scope="col" className="px-4 py-3 font-semibold">Assessment / KPI</th>
+                  <th scope="col" className="px-4 py-3 font-semibold">Score</th>
+                  <th scope="col" className="px-4 py-3 font-semibold">Date</th>
+                  <th scope="col" className="px-4 py-3 font-semibold">Recorded by</th>
+                  <th scope="col" className="px-4 py-3 font-semibold">Written review</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -442,6 +443,6 @@ export default async function AcademicPerformancePage({
           </div>
         )}
       </section>
-    </main>
+    </div>
   );
 }

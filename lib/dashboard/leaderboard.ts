@@ -35,11 +35,15 @@ export type StudentLeaderboardRow = {
  * otherwise, their unlinked records are used.
  */
 export async function getStudentLeaderboard(): Promise<StudentLeaderboardRow[]> {
-  const [users, taskStats, attendanceStats, monthlyStats] = await Promise.all([
-    User.find({ role: "STUDENT", isActive: true })
-      .select("name studentId")
-      .lean(),
+  const users = await User.find({ role: "STUDENT", isActive: true })
+    .select("name studentId")
+    .lean();
+  if (!users.length) return [];
+
+  const activeStudentIds = users.map((user) => user._id);
+  const [taskStats, attendanceStats, monthlyStats] = await Promise.all([
     Performance.aggregate<AggregateByStudent>([
+      { $match: { student: { $in: activeStudentIds } } },
       {
         $group: {
           _id: "$student",
@@ -71,6 +75,7 @@ export async function getStudentLeaderboard(): Promise<StudentLeaderboardRow[]> 
       },
     ]),
     Attendance.aggregate<AggregateByStudent>([
+      { $match: { student: { $in: activeStudentIds } } },
       {
         $group: {
           _id: "$student",
@@ -84,6 +89,7 @@ export async function getStudentLeaderboard(): Promise<StudentLeaderboardRow[]> 
       },
     ]),
     MonthlyTestResult.aggregate<AggregateByStudent>([
+      { $match: { student: { $in: activeStudentIds } } },
       {
         $group: {
           _id: "$student",

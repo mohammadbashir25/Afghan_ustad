@@ -77,8 +77,8 @@ type PaymentRecord = {
 };
 
 type PaymentBalanceRecord = {
-  enrollment?: unknown;
-  amountPaid?: number;
+  _id?: unknown;
+  totalPaid: number;
 };
 
 function formatMoney(value: number) {
@@ -297,9 +297,14 @@ export default async function RegistrationEnrollmentReportPage({
 
     // All payment history is needed to calculate the current
     // balance of enrollments in the selected date range.
-    Payment.find()
-      .select("enrollment amountPaid")
-      .lean(),
+    Payment.aggregate<PaymentBalanceRecord>([
+      {
+        $group: {
+          _id: "$enrollment",
+          totalPaid: { $sum: "$amountPaid" },
+        },
+      },
+    ]),
   ]);
 
   const registrations =
@@ -315,20 +320,11 @@ export default async function RegistrationEnrollmentReportPage({
     allPaymentsRaw as unknown as PaymentBalanceRecord[];
 
   // Calculate total payments for each enrollment.
-  const paidByEnrollment = new Map<string, number>();
-
-  for (const payment of allPayments) {
-    const enrollmentId = getId(payment.enrollment);
-
-    if (!enrollmentId) continue;
-
-    const previousAmount = paidByEnrollment.get(enrollmentId) || 0;
-
-    paidByEnrollment.set(
-      enrollmentId,
-      previousAmount + Number(payment.amountPaid || 0),
-    );
-  }
+  const paidByEnrollment = new Map<string, number>(
+    allPayments
+      .filter((payment) => payment._id)
+      .map((payment) => [getId(payment._id), Number(payment.totalPaid || 0)] as const),
+  );
 
   // Search is applied independently to each report section.
   const filteredRegistrations = registrations.filter((student) =>
@@ -411,7 +407,7 @@ export default async function RegistrationEnrollmentReportPage({
   );
 
   return (
-    <main className="space-y-6 p-4 md:p-6">
+    <div className="space-y-6 p-4 md:p-6">
       {/* Page heading */}
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div>
@@ -576,16 +572,17 @@ export default async function RegistrationEnrollmentReportPage({
 
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1100px] text-left text-sm">
+              <caption className="sr-only">Student registration report</caption>
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
-                <th className="px-4 py-3">Student</th>
-                <th className="px-4 py-3">Student ID</th>
-                <th className="px-4 py-3">Phone</th>
-                <th className="px-4 py-3">Registration date</th>
-                <th className="px-4 py-3">Account created</th>
-                <th className="px-4 py-3">Course</th>
-                <th className="px-4 py-3">Class / Teacher / Guide</th>
-                <th className="px-4 py-3">Account status</th>
+                <th scope="col" className="px-4 py-3">Student</th>
+                <th scope="col" className="px-4 py-3">Student ID</th>
+                <th scope="col" className="px-4 py-3">Phone</th>
+                <th scope="col" className="px-4 py-3">Registration date</th>
+                <th scope="col" className="px-4 py-3">Account created</th>
+                <th scope="col" className="px-4 py-3">Course</th>
+                <th scope="col" className="px-4 py-3">Class / Teacher / Guide</th>
+                <th scope="col" className="px-4 py-3">Account status</th>
               </tr>
             </thead>
 
@@ -674,19 +671,20 @@ export default async function RegistrationEnrollmentReportPage({
 
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1250px] text-left text-sm">
+              <caption className="sr-only">Student enrollment report</caption>
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
-                <th className="px-4 py-3">Student</th>
-                <th className="px-4 py-3">Student ID</th>
-                <th className="px-4 py-3">Course</th>
-                <th className="px-4 py-3">Class / Teacher / Guide</th>
-                <th className="px-4 py-3">Original registration</th>
-                <th className="px-4 py-3">Enrollment date</th>
-                <th className="px-4 py-3">Fee after discount</th>
-                <th className="px-4 py-3">Discount</th>
-                <th className="px-4 py-3">Paid to date</th>
-                <th className="px-4 py-3">Balance</th>
-                <th className="px-4 py-3">Status</th>
+                <th scope="col" className="px-4 py-3">Student</th>
+                <th scope="col" className="px-4 py-3">Student ID</th>
+                <th scope="col" className="px-4 py-3">Course</th>
+                <th scope="col" className="px-4 py-3">Class / Teacher / Guide</th>
+                <th scope="col" className="px-4 py-3">Original registration</th>
+                <th scope="col" className="px-4 py-3">Enrollment date</th>
+                <th scope="col" className="px-4 py-3">Fee after discount</th>
+                <th scope="col" className="px-4 py-3">Discount</th>
+                <th scope="col" className="px-4 py-3">Paid to date</th>
+                <th scope="col" className="px-4 py-3">Balance</th>
+                <th scope="col" className="px-4 py-3">Status</th>
               </tr>
             </thead>
 
@@ -794,17 +792,18 @@ export default async function RegistrationEnrollmentReportPage({
 
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1000px] text-left text-sm">
+              <caption className="sr-only">Payment history report</caption>
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
-                <th className="px-4 py-3">Payment date</th>
-                <th className="px-4 py-3">Receipt</th>
-                <th className="px-4 py-3">Student</th>
-                <th className="px-4 py-3">Student ID</th>
-                <th className="px-4 py-3">Course</th>
-                <th className="px-4 py-3">Class</th>
-                <th className="px-4 py-3">Amount received</th>
-                <th className="px-4 py-3">Method</th>
-                <th className="px-4 py-3">Received by</th>
+                <th scope="col" className="px-4 py-3">Payment date</th>
+                <th scope="col" className="px-4 py-3">Receipt</th>
+                <th scope="col" className="px-4 py-3">Student</th>
+                <th scope="col" className="px-4 py-3">Student ID</th>
+                <th scope="col" className="px-4 py-3">Course</th>
+                <th scope="col" className="px-4 py-3">Class</th>
+                <th scope="col" className="px-4 py-3">Amount received</th>
+                <th scope="col" className="px-4 py-3">Method</th>
+                <th scope="col" className="px-4 py-3">Received by</th>
               </tr>
             </thead>
 
@@ -889,6 +888,6 @@ export default async function RegistrationEnrollmentReportPage({
           </table>
         </div>
       </section>
-    </main>
+    </div>
   );
 }
