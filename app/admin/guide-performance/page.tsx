@@ -16,6 +16,15 @@ const field =
   "mt-1 w-full rounded-lg border border-[#DCE7E2] px-3 py-2 text-sm";
 
 type CountByGuide = { _id: unknown; count: number };
+type ReviewRow = {
+  _id: unknown;
+  category: string;
+  qualityScore: number;
+  notes: string;
+  improvementPlan?: string;
+  reviewDate: Date;
+};
+type RecentReviewsByGuide = { _id: unknown; reviews: ReviewRow[] };
 
 export default async function Page({
   searchParams,
@@ -43,25 +52,23 @@ export default async function Page({
       .lean(),
     searchParams,
     GuideReview.aggregate<RecentReviewsByGuide>([
-      { $sort: { reviewDate: -1 } },
       {
         $group: {
           _id: "$guide",
           reviews: {
-            $push: {
-              _id: "$_id",
-              category: "$category",
-              qualityScore: "$qualityScore",
-              notes: "$notes",
-              improvementPlan: "$improvementPlan",
-              reviewDate: "$reviewDate",
+            $topN: {
+              n: 5,
+              sortBy: { reviewDate: -1 },
+              output: {
+                _id: "$_id",
+                category: "$category",
+                qualityScore: "$qualityScore",
+                notes: "$notes",
+                improvementPlan: "$improvementPlan",
+                reviewDate: "$reviewDate",
+              },
             },
           },
-        },
-      },
-      {
-        $project: {
-          reviews: { $slice: ["$reviews", 5] },
         },
       },
     ]),
