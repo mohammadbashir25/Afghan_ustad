@@ -131,99 +131,83 @@ export default async function GuideAttendancePage({ searchParams }: PageProps) {
 
       const courseId = course?._id;
 
-      // Retrieve active enrollments.
-      const enrollments = (await Enrollment.find({
-        class: classId,
-        status: "ACTIVE",
-      })
-        .select("student")
-        .lean()) as unknown as EnrollmentData[];
-
+      // Active enrollments and legacy student candidates are independent.
+      const [enrollmentsRaw, legacyStudentsRaw] = await Promise.all([
+        Enrollment.find({
+          class: classId,
+          status: "ACTIVE",
+        })
+          .select("student")
+          .lean(),
+        User.find({
+          role: "STUDENT",
+          isActive: true,
+          $or: [
+            { class: classId },
+            ...(courseId
+              ? [
+                  { class: null, course: courseId },
+                  { class: null, courseName: course?.title },
+                ]
+              : []),
+          ],
+        })
+          .select("_id")
+          .lean(),
+      ]);
+      const enrollments = enrollmentsRaw as unknown as EnrollmentData[];
+      const legacyStudents = legacyStudentsRaw as unknown as StudentData[];
       const enrollmentIds = enrollments
         .map((item) => item.student)
         .filter((id) => id !== null && id !== undefined)
         .map((id) => String(id));
 
-      // ---------------------------------------------
-      // 3. Support legacy student records
-      // ---------------------------------------------
-
-      const legacyStudents = (await User.find({
-        role: "STUDENT",
-        isActive: true,
-        $or: [
-          { class: classId },
-          ...(courseId
-            ? [
-                { class: null, course: courseId },
-                { class: null, courseName: course?.title },
-              ]
-            : []),
-        ],
-      })
-        .select("_id")
-        .lean()) as unknown as StudentData[];
-
+      // Exclude legacy candidates that already have an enrollment record.
       const legacyIds = legacyStudents.map((student) => String(student._id));
-
-      // Avoid duplicate students already enrolled in a class.
-      const existingEnrollments = legacyIds.length
-        ? ((await Enrollment.find({
+      const existingEnrollmentIds = legacyIds.length
+        ? await Enrollment.distinct("student", {
             student: { $in: legacyIds },
           })
-            .select("student")
-            .lean()) as unknown as EnrollmentData[])
         : [];
-
-      const alreadyEnrolled = new Set(
-        existingEnrollments.map((item) => String(item.student)),
-      );
+      const alreadyEnrolled = new Set(existingEnrollmentIds.map(String));
 
       const studentIds = new Set(enrollmentIds);
-
       legacyIds
         .filter((id) => !alreadyEnrolled.has(id))
         .forEach((id) => studentIds.add(id));
 
       const rosterIds = [...studentIds];
 
-      // ---------------------------------------------
-      // 4. Retrieve complete student information
-      // ---------------------------------------------
+      // Student details and existing attendance can now be retrieved together.
+      const [studentRecordsRaw, attendanceRowsRaw] = rosterIds.length
+        ? await Promise.all([
+            User.find({
+              _id: { $in: rosterIds },
+              role: "STUDENT",
+              isActive: true,
+            })
+              .select("_id name studentId")
+              .sort({ name: 1 })
+              .lean(),
+            Attendance.find({
+              class: classId,
+              student: { $in: rosterIds },
+              date: attendanceDate,
+            })
+              .select("student status")
+              .lean(),
+          ])
+        : [[], []];
 
-      const studentRecords: StudentData[] = rosterIds.length
-        ? ((await User.find({
-            _id: { $in: rosterIds },
-            role: "STUDENT",
-            isActive: true,
-          })
-            .select("_id name studentId")
-            .sort({ name: 1 })
-            .lean()) as unknown as StudentData[])
-        : [];
-
+      const studentRecords = studentRecordsRaw as unknown as StudentData[];
       const students: Student[] = studentRecords.map((student) => ({
         id: String(student._id),
         name: student.name || "Unknown student",
         studentId: student.studentId || "",
       }));
-
-      // ---------------------------------------------
-      // 5. Retrieve existing attendance
-      // ---------------------------------------------
-
-      const attendanceRecords: AttendanceData[] =
-        students.length > 0
-          ? ((await Attendance.find({
-              class: classId,
-              student: {
-                $in: students.map((student) => student.id),
-              },
-              date: attendanceDate,
-            })
-              .select("student status")
-              .lean()) as unknown as AttendanceData[])
-          : [];
+      const visibleStudentIds = new Set(students.map((student) => student.id));
+      const attendanceRecords = (attendanceRowsRaw as unknown as AttendanceData[])
+        .filter((record) => visibleStudentIds.has(String(record.student)));
 
       const hasExistingAttendance = attendanceRecords.length > 0;
 
