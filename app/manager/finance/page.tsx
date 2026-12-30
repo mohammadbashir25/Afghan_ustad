@@ -171,7 +171,7 @@ export default async function Page({
   return (
     <div className="space-y-5">
       <header>
-        <h1 className="text-2xl font-bold text-[#053B2E]">Finance</h1>
+        <h2 className="text-2xl font-bold text-[#053B2E]">Finance</h2>
         <p className="mt-2 text-sm text-slate-500">
           Review class-level fees, discounts, collected payments, outstanding
           balances, and expenses. Balances are tracked per enrollment so a
